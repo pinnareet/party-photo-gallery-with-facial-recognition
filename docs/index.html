@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pin Pin’s New Year and Birthday Party 2026</title>
+<meta name="claude:search" content="A party photo gallery: browse every photo from the night in a justified grid, open any one full size and download it. Find yourself by taking a selfie or uploading a face photo; face matching runs in your own browser and gathers the photos you appear in for one-click download. Like an event photo finder.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-in">
+    <div class="hero-text">
+      <h1 id="title">Pin Pin’s New Year and Birthday Party 2026</h1>
+      <p class="sub" id="subtitle">Every photo from the night, in one place.</p>
+      <p class="stats" id="stats">Loading photos…</p>
+      <div class="cta">
+        <button id="findBtn" class="btn big light">Find photos of me</button>
+        <a href="#gallery" class="btn big ghost">Browse all</a>
+      </div>
+      <p class="fine">Face matching happens on your device. Your selfie is never uploaded.</p>
+    </div>
+    <div class="fan" id="fan" aria-hidden="true"></div>
+  </div>
+</header>
+
+<nav class="bar" id="gallery">
+  <div class="bar-in">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="tools">
+      <button id="selectBtn" class="btn small">Select</button>
+      <button id="dlSel" class="btn small accent" hidden>Download 0</button>
+    </div>
+  </div>
+</nav>
+
+<section class="me" id="meBar" hidden>
+  <div class="me-in">
+    <div class="refs" id="refs"></div>
+    <div class="me-text">
+      <strong id="meCount">0 photos of you</strong>
+      <label class="strict">Match
+        <select id="strict">
+          <option value="0.5">Strict</option>
+          <option value="0.4" selected>Balanced</option>
+          <option value="0.32">Loose</option>
+        </select>
+      </label>
+    </div>
+    <div class="me-act">
+      <button id="addRef" class="btn small">Add another photo of me</button>
+      <button id="dlMe" class="btn small accent">Download all mine</button>
+    </div>
+  </div>
+</section>
+
+<main class="wrap">
+  <div class="grid" id="grid"></div>
+  <p class="empty" id="empty" hidden></p>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p id="footAlbums"></p>
+    <p>Photos are for guests of the party. Please ask before posting other people's photos publicly.</p>
+  </div>
+</footer>
+
+<!-- Lightbox -->
+<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo viewer">
+  <div class="lb-top">
+    <span id="lbPos"></span>
+    <div class="lb-act">
+      <button id="lbDl" class="btn small light">Download</button>
+      <button id="lbClose" class="btn small ghost" aria-label="Close">Close</button>
+    </div>
+  </div>
+  <div class="lb-stage" id="lbStage">
+    <div class="lb-pic" id="lbPic"><img id="lbImg" alt=""><div id="lbBox" class="facebox" hidden></div></div>
+  </div>
+  <button class="lb-nav prev" id="lbPrev" aria-label="Previous photo">‹</button>
+  <button class="lb-nav next" id="lbNext" aria-label="Next photo">›</button>
+</div>
+
+<!-- Find-me dialog -->
+<div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+  <div class="dlg-card">
+    <button class="x" id="dlgClose" aria-label="Close">×</button>
+    <h2 id="dlgTitle">Find photos of you</h2>
+    <p>Take a selfie or pick a clear photo of your face. We compare it with the faces in the party photos, right here in your browser.</p>
+    <div class="pick" id="pick">
+      <button id="camBtn" class="btn big accent">Take a selfie</button>
+      <label class="btn big">Upload a photo<input type="file" id="fileIn" accept="image/*" hidden></label>
+      <input type="file" id="camIn" accept="image/*" capture="user" hidden>
+    </div>
+    <div class="cam" id="cam" hidden>
+      <video id="video" playsinline muted></video>
+      <div class="cam-act">
+        <button id="snap" class="btn big accent">Capture</button>
+        <button id="camCancel" class="btn big">Cancel</button>
+      </div>
+    </div>
+    <div class="chooser" id="chooser" hidden>
+      <p id="chooseMsg">More than one face found. Tap yours.</p>
+      <div class="chooser-pic"><canvas id="chooseCv"></canvas></div>
+    </div>
+    <div class="status" id="status" hidden>
+      <p id="statusMsg"></p>
+      <div class="meter"><i id="meter"></i></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/jszip.min.js"></script>
+<script src="face-align.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
