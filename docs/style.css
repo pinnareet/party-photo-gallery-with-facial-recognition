@@ -149,3 +149,9 @@ button,select,input{font:inherit}
 @media (max-width:600px){.grid{--rh:118px;gap:4px}}
 .tile{flex-grow:var(--r);flex-basis:calc(var(--r) * var(--rh))}
 .tile i{padding-bottom:calc(100% / var(--r))}
+
+/* bottom sheet for "save to Photos" on phones */
+.sheet{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:80;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 20px 50px rgba(59,35,64,.3);max-width:520px;margin:0 auto}
+.sheet p{margin:0 0 14px;font-weight:500}
+.sheet-act{display:flex;gap:10px}
+.sheet-act .btn{flex:1}

@@ -110,6 +110,87 @@ async function downloadMany(idx, zipName) {
   } catch { toast('Something went wrong building the zip. Try fewer photos.'); }
 }
 
+/* ---------- phones: save straight to the photo library ---------- */
+// iPhone/iPad: the share sheet's "Save Image(s)" puts photos in the camera roll.
+// Android: individual JPEG downloads land in Downloads, which Gallery and
+// Google Photos show. Zips are useless on phones, so phones never get one.
+const UA = navigator.userAgent;
+const IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const ANDROID = /Android/i.test(UA);
+const PHONE = IOS || ANDROID;
+const BATCH = 20; // photos per share sheet on iPhone
+const fileCache = new Map(); // photo index -> Promise<File>
+function photoFile(i) {
+  if (!fileCache.has(i)) {
+    const pr = fetch(S.data.photos[i].f)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(b => new File([b], fileName(i), {type: 'image/jpeg'}));
+    pr.catch(() => fileCache.delete(i));
+    fileCache.set(i, pr);
+    if (fileCache.size > 160) fileCache.delete(fileCache.keys().next().value);
+  }
+  return fileCache.get(i);
+}
+function canShareFiles() {
+  try { return !!(navigator.share && navigator.canShare?.({files: [new File(['x'], 'x.jpg', {type: 'image/jpeg'})]})); }
+  catch { return false; }
+}
+// A small bottom sheet with one button: the share sheet must open from a tap,
+// so after a slow download we ask for one more tap.
+function askSheet(msg, label) {
+  return new Promise(res => {
+    $('sheetMsg').textContent = msg; $('sheetGo').textContent = label; $('sheet').hidden = false; $('sheetGo').focus();
+    const done = v => { $('sheet').hidden = true; $('sheetGo').onclick = $('sheetNo').onclick = null; res(v); };
+    $('sheetGo').onclick = () => done(true); $('sheetNo').onclick = () => done(false);
+  });
+}
+async function shareFiles(files) {
+  try { await navigator.share({files}); return 'done'; }
+  catch (e) { return e?.name === 'AbortError' ? 'cancel' : e?.name === 'NotAllowedError' ? 'blocked' : 'error'; }
+}
+async function iosSave(idx) {
+  for (let k = 0; k < idx.length; k += BATCH) {
+    const part = idx.slice(k, k + BATCH), many = idx.length > BATCH;
+    let got = 0;
+    if (part.length > 1) toast(`Getting photos ready… 0 of ${part.length}`, 60000);
+    const files = await Promise.all(part.map(i => photoFile(i).then(f => { got++; if (part.length > 1) toast(`Getting photos ready… ${got} of ${part.length}`, 60000); return f; })))
+      .catch(() => null);
+    if (!files) { toast('Could not load the photos. Check your connection and try again.'); return; }
+    toast(part.length > 1 ? `Tap “Save ${part.length} Images” to add them to Photos.` : 'Tap “Save Image” to add it to Photos.', 6000);
+    let r = k === 0 ? await shareFiles(files) : 'blocked';
+    if (r === 'blocked') {
+      const label = part.length > 1 ? `Save ${part.length} photos` : 'Save photo';
+      const msg = many ? `Photos ${k + 1}–${k + part.length} of ${idx.length} are ready.` : (part.length > 1 ? `${part.length} photos are ready.` : 'Your photo is ready.');
+      if (!(await askSheet(msg + (part.length > 1 ? ` In the next screen, tap “Save ${part.length} Images”.` : ' In the next screen, tap “Save Image”.'), label))) return;
+      r = await shareFiles(files);
+    }
+    if (r === 'cancel') return;
+    if (r === 'error') { toast('Saving is not available here. Touch and hold a photo to save it instead.', 6000); return; }
+  }
+  toast(idx.length > 1 ? 'Done. Look for them in your Photos app.' : 'Done. Look for it in your Photos app.');
+}
+async function androidSave(idx) {
+  toast(idx.length > 1 ? `Saving ${idx.length} photos… If asked, allow multiple downloads.` : 'Saving photo…', 6000);
+  for (const i of idx) {
+    const a = document.createElement('a');
+    a.href = S.data.photos[i].f; a.download = fileName(i);
+    document.body.appendChild(a); a.click(); a.remove();
+    if (idx.length > 1) await new Promise(r => setTimeout(r, 450));
+  }
+  toast(`Saved to Downloads. ${idx.length > 1 ? 'They show' : 'It shows'} up in Gallery and Google Photos.`, 6000);
+}
+function save(idx, zipName) {
+  if (!idx.length) return;
+  if (IOS && canShareFiles()) return iosSave(idx);
+  if (PHONE) return androidSave(idx);
+  return idx.length === 1 ? downloadOne(idx[0]) : downloadMany(idx, zipName);
+}
+const SAVE_WORD = IOS ? 'Save to Photos' : ANDROID ? 'Save to phone' : 'Download';
+function labels() {
+  $('lbDl').textContent = SAVE_WORD;
+  $('dlMe').textContent = PHONE ? 'Save all mine' : 'Download all mine';
+}
+
 /* ---------- gallery ---------- */
 function computeList() {
   const ph = S.data.photos;
@@ -162,6 +243,7 @@ function renderHero() {
 function setView(v) {
   S.view = v; renderGrid();
   $('meBar').hidden = v !== 'me';
+  if (v === 'me' && IOS) S.list.slice(0, BATCH).forEach(photoFile); // first batch ready for one-tap saving
 }
 
 /* ---------- lightbox ---------- */
@@ -175,6 +257,7 @@ function showLb() {
   const img = $('lbImg');
   img.src = p.t; // show the thumbnail at once, then the full photo
   const full = new Image(); full.onload = () => { if (S.list[S.lb] === i) img.src = p.f; }; full.src = p.f;
+  if (IOS) photoFile(i); // ready before the tap, so the share sheet opens at once
   $('lbPos').textContent = `${S.lb + 1} / ${S.list.length}`;
   const m = S.view === 'me' && S.best.get(i), box = $('lbBox');
   if (m && m.box) {
@@ -197,7 +280,7 @@ function stepLb(d) {
 /* ---------- selection ---------- */
 function updateSel() {
   $('dlSel').hidden = !S.selecting;
-  $('dlSel').textContent = `Download ${S.sel.size}`;
+  $('dlSel').textContent = `${PHONE ? 'Save' : 'Download'} ${S.sel.size}`;
   $('dlSel').disabled = !S.sel.size;
   $('selectBtn').textContent = S.selecting ? 'Done' : 'Select';
   $('grid').classList.toggle('selecting', S.selecting);
@@ -399,8 +482,8 @@ function bind() {
   });
   $('grid').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('tile')) { e.preventDefault(); e.target.click(); } });
   $('selectBtn').onclick = () => { S.selecting = !S.selecting; if (!S.selecting) { S.sel.clear(); document.querySelectorAll('.tile.sel').forEach(t => t.classList.remove('sel')); } updateSel(); };
-  $('dlSel').onclick = () => downloadMany([...S.sel], 'party-photos.zip');
-  $('dlMe').onclick = () => downloadMany([...S.best.keys()], 'photos-of-me.zip');
+  $('dlSel').onclick = () => save([...S.sel], 'party-photos.zip');
+  $('dlMe').onclick = () => save([...S.list], 'photos-of-me.zip');
   $('strict').onchange = () => { match(); renderGrid(); };
   $('addRef').onclick = openDlg;
   $('findBtn').onclick = openDlg;
@@ -416,7 +499,7 @@ function bind() {
   $('fileIn').onchange = onFile; $('camIn').onchange = onFile;
   $('lbClose').onclick = closeLb;
   $('lbPrev').onclick = () => stepLb(-1); $('lbNext').onclick = () => stepLb(1);
-  $('lbDl').onclick = () => downloadOne(S.list[S.lb]);
+  $('lbDl').onclick = () => save([S.list[S.lb]]);
   $('lbStage').addEventListener('click', e => { if (e.target === $('lbStage')) closeLb(); });
   let sx = null;
   $('lb').addEventListener('pointerdown', e => { sx = e.clientX; });
@@ -437,7 +520,7 @@ async function boot() {
   } catch {
     $('stats').textContent = 'Photos could not be loaded.'; return;
   }
-  renderHero(); renderGrid(); updateSel();
+  labels(); renderHero(); renderGrid(); updateSel();
   // Forget-me link lives in the me bar
   const f = document.createElement('button'); f.className = 'btn small'; f.textContent = 'Forget my face'; f.onclick = forgetMe;
   $('addRef').after(f);

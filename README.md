@@ -4,6 +4,12 @@ A static website for the party photos. Guests can browse both albums, open any p
 
 The site lives in `docs/` and is served by GitHub Pages (Settings → Pages → Deploy from a branch → `main` / `/docs`).
 
+## Saving photos
+
+- **iPhone / iPad:** "Save to Photos" opens the iOS share sheet with the photos attached; tapping "Save Image" (or "Save N Images") puts them in the camera roll. Big sets go in rounds of 20.
+- **Android:** each photo is saved as its own JPEG to Downloads, which Gallery and Google Photos show (Chrome may ask once to allow multiple downloads).
+- **Computers:** one photo downloads as a JPEG; several download as a zip.
+
 ## How face matching works
 
 - Ahead of time, `tools/index-faces.mjs` finds every face in every photo and stores a 512-number ArcFace embedding per face in `docs/data/faces.json` (no images, about 1 MB).
