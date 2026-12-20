@@ -6,9 +6,11 @@ The site lives in `docs/` and is served by GitHub Pages (Settings → Pages → 
 
 ## Saving photos
 
-- **iPhone / iPad:** "Save to Photos" opens the iOS share sheet with the photos attached; tapping "Save Image" (or "Save N Images") puts them in the camera roll. Big sets go in rounds of 20.
+Every Save/Download button gives the full-resolution photo (6240×4160 for most, the camera's own size), with the date taken kept so it sorts correctly in a photo library. The gallery itself shows lighter 2048px copies so it stays fast. The camera files are re-saved at JPEG quality 88 (3–7 MB each instead of 11–17 MB): GitHub Pages caps a site at 1 GB and the untouched files total about 1.7 GB.
+
+- **iPhone / iPad:** "Save to Photos" opens the iOS share sheet with the photos attached; tapping "Save Image" (or "Save N Images") puts them in the camera roll. Big sets go in rounds of 10.
 - **Android:** each photo is saved as its own JPEG to Downloads, which Gallery and Google Photos show (Chrome may ask once to allow multiple downloads).
-- **Computers:** one photo downloads as a JPEG; several download as a zip.
+- **Computers:** one photo downloads as a JPEG; several download as a zip (split into zips of 40 photos).
 
 ## How face matching works
 
@@ -26,11 +28,11 @@ cd tools && npm install
 ```
 
 ```bash
-NODE_USE_ENV_PROXY=1 node fetch-album.mjs   # downloads the albums listed in albums.json into tools/raw/
+NODE_USE_ENV_PROXY=1 node fetch-album.mjs   # downloads the original camera files of the albums in albums.json into tools/raw/
 ```
 
 ```bash
-node build-photos.mjs   # resizes into docs/photos and writes docs/data/photos.json
+node build-photos.mjs   # makes docs/photos/{orig,full,thumb} and docs/data/photos.json (refuses photos with GPS location)
 ```
 
 ```bash

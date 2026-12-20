@@ -6,7 +6,7 @@ import path from 'node:path';
 const here = path.dirname(new URL(import.meta.url).pathname);
 const cfg = JSON.parse(fs.readFileSync(path.join(here, 'albums.json'), 'utf8'));
 const UA = {'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36'};
-const SIZE = '=w2400-h2400'; // site keeps 2048px; Google resizes server-side
+const SIZE = '=d'; // the original camera file
 
 for (let a = 0; a < cfg.albums.length; a++) {
   const html = await (await fetch(cfg.albums[a].url, {headers: UA, redirect: 'follow'})).text();

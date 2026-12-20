@@ -155,3 +155,4 @@ button,select,input{font:inherit}
 .sheet p{margin:0 0 14px;font-weight:500}
 .sheet-act{display:flex;gap:10px}
 .sheet-act .btn{flex:1}
+#lbPos{font-size:14px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

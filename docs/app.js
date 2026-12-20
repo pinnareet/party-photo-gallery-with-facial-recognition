@@ -30,6 +30,8 @@ function toast(msg, ms = 3200) {
   const t = $('toast'); t.textContent = msg; t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
 }
+// Save/Download always use the full-resolution file; the screen shows the 2048px copy.
+const saveUrl = i => S.data.photos[i].o || S.data.photos[i].f;
 function fileName(i) {
   const p = S.data.photos[i];
   return p.n || p.f.split('/').pop();
@@ -87,27 +89,36 @@ async function saveBlob(blob, name) {
 async function downloadOne(i) {
   const p = S.data.photos[i];
   try {
-    toast('Preparing download…');
-    const r = await fetch(p.f); const b = await r.blob();
+    toast('Preparing full-size photo…', 20000);
+    const r = await fetch(saveUrl(i)); if (!r.ok) throw new Error(r.status); const b = await r.blob();
     if (await saveBlob(b, fileName(i))) toast('Saved ' + fileName(i));
   } catch { toast('Could not download that photo.'); }
 }
+const ZIP_PART = 40; // full-size photos are 3-7 MB each, so big sets are split into several zips
 async function downloadMany(idx, zipName) {
   if (!idx.length) return;
   if (idx.length === 1) return downloadOne(idx[0]);
   if (!window.JSZip) { toast('Zip library did not load.'); return; }
-  const zip = new JSZip(); let done = 0; const used = new Set();
-  toast(`Collecting ${idx.length} photos…`, 60000);
-  try {
-    await Promise.all(idx.map(async i => {
-      const b = await (await fetch(S.data.photos[i].f)).blob();
-      let n = fileName(i); while (used.has(n)) n = '_' + n; used.add(n);
-      zip.file(n, b);
-      done++; toast(`Collecting photos ${done} of ${idx.length}…`, 60000);
-    }));
-    const blob = await zip.generateAsync({type: 'blob', compression: 'STORE'});
-    if (await saveBlob(blob, zipName)) toast(`Saved ${idx.length} photos as ${zipName}`);
-  } catch { toast('Something went wrong building the zip. Try fewer photos.'); }
+  const parts = Math.ceil(idx.length / ZIP_PART);
+  for (let k = 0; k < parts; k++) {
+    const part = idx.slice(k * ZIP_PART, (k + 1) * ZIP_PART);
+    const name = parts > 1 ? zipName.replace(/\.zip$/, `-part${k + 1}-of-${parts}.zip`) : zipName;
+    const zip = new JSZip(); let done = 0; const used = new Set();
+    const label = parts > 1 ? ` (zip ${k + 1} of ${parts})` : '';
+    toast(`Collecting full-size photos${label}… 0 of ${part.length}`, 120000);
+    try {
+      await Promise.all(part.map(async i => {
+        const r = await fetch(saveUrl(i)); if (!r.ok) throw new Error(r.status);
+        const b = await r.blob();
+        let n = fileName(i); while (used.has(n)) n = '_' + n; used.add(n);
+        zip.file(n, b);
+        done++; toast(`Collecting full-size photos${label}… ${done} of ${part.length}`, 120000);
+      }));
+      const blob = await zip.generateAsync({type: 'blob', compression: 'STORE'});
+      if (!(await saveBlob(blob, name))) return;
+    } catch { toast('Something went wrong building the zip. Try fewer photos.'); return; }
+  }
+  toast(`Saved ${idx.length} full-size photos${parts > 1 ? ` in ${parts} zips` : ''}.`);
 }
 
 /* ---------- phones: save straight to the photo library ---------- */
@@ -118,16 +129,16 @@ const UA = navigator.userAgent;
 const IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const ANDROID = /Android/i.test(UA);
 const PHONE = IOS || ANDROID;
-const BATCH = 20; // photos per share sheet on iPhone
+const BATCH = 10; // full-size photos per share sheet on iPhone (3-7 MB each)
 const fileCache = new Map(); // photo index -> Promise<File>
 function photoFile(i) {
   if (!fileCache.has(i)) {
-    const pr = fetch(S.data.photos[i].f)
+    const pr = fetch(saveUrl(i))
       .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
       .then(b => new File([b], fileName(i), {type: 'image/jpeg'}));
     pr.catch(() => fileCache.delete(i));
     fileCache.set(i, pr);
-    if (fileCache.size > 160) fileCache.delete(fileCache.keys().next().value);
+    if (fileCache.size > 24) fileCache.delete(fileCache.keys().next().value);
   }
   return fileCache.get(i);
 }
@@ -173,7 +184,7 @@ async function androidSave(idx) {
   toast(idx.length > 1 ? `Saving ${idx.length} photos… If asked, allow multiple downloads.` : 'Saving photo…', 6000);
   for (const i of idx) {
     const a = document.createElement('a');
-    a.href = S.data.photos[i].f; a.download = fileName(i);
+    a.href = saveUrl(i); a.download = fileName(i);
     document.body.appendChild(a); a.click(); a.remove();
     if (idx.length > 1) await new Promise(r => setTimeout(r, 450));
   }
@@ -243,7 +254,6 @@ function renderHero() {
 function setView(v) {
   S.view = v; renderGrid();
   $('meBar').hidden = v !== 'me';
-  if (v === 'me' && IOS) S.list.slice(0, BATCH).forEach(photoFile); // first batch ready for one-tap saving
 }
 
 /* ---------- lightbox ---------- */
@@ -257,8 +267,10 @@ function showLb() {
   const img = $('lbImg');
   img.src = p.t; // show the thumbnail at once, then the full photo
   const full = new Image(); full.onload = () => { if (S.list[S.lb] === i) img.src = p.f; }; full.src = p.f;
-  if (IOS) photoFile(i); // ready before the tap, so the share sheet opens at once
-  $('lbPos').textContent = `${S.lb + 1} / ${S.list.length}`;
+  // On iPhone, fetch the full-size file once someone lingers on a photo, so
+  // "Save to Photos" can open the share sheet straight away.
+  clearTimeout(S.pre); if (IOS) S.pre = setTimeout(() => { if (S.list[S.lb] === i) photoFile(i); }, 1200);
+  $('lbPos').textContent = `${S.lb + 1} / ${S.list.length}` + (p.ow ? ` · full size ${p.ow}×${p.oh}, ${(p.ob / 1048576).toFixed(1)} MB` : '');
   const m = S.view === 'me' && S.best.get(i), box = $('lbBox');
   if (m && m.box) {
     const [x, y, w, h] = m.box;
